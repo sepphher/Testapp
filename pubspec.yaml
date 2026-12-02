@@ -1,0 +1,26 @@
+name: vihanpub_app
+description: اپ انتشارات ویهان
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  webview_flutter: ^4.10.0
+  no_screenshot: ^0.3.0
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/web/
+    - assets/web/assets/css/
+    - assets/web/assets/js/
+    - assets/web/assets/img/

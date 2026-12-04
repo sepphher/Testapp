@@ -6,7 +6,7 @@ import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
 /// اگر آدرس عمومی (مثلاً ngrok) گرفتی، فقط همین خط را عوض کن.
-const String kServerUrl = 'آدرس';
+const String kServerUrl = 'http://127.0.0.1:8080';
 
 class ShopException implements Exception {
   ShopException(this.message, {this.expired = false});

@@ -3,11 +3,11 @@ import 'package:no_screenshot/no_screenshot.dart';
 
 import 'screens/app_shell.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // کل اپ قفل اسکرین‌شات است؛ صفحه‌ی ورود و کتاب‌ها عکس‌برداری نمی‌شوند.
-  await NoScreenshot.instance.screenshotOff();
+  // اول اپ نمایش داده می‌شود، بعد قفل اسکرین‌شات فعال می‌شود تا شروع اپ کند نشود.
   runApp(const VihanApp());
+  NoScreenshot.instance.screenshotOff();
 }
 
 class VihanApp extends StatelessWidget {

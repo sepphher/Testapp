@@ -16,17 +16,11 @@
 <main class="app-main" id="main">
 
   <div class="container app-view" id="view-login">
-    <div class="identity-box">
-      <img class="identity-logo-img" src="assets/img/logo-bg.png" alt="لوگوی ویهان">
-      <span class="poem-mark">✦</span>
-      <p>به نام واژه که دل را چراغ راه کند،<br>کتاب، پنجره‌ای رو به صبح و ماه کند.</p>
-      <p>اگرچه راه جهان پر ز پیچ‌وخم باشد،<br>ورق بزن؛ که خرد، راه را نگاه کند.</p>
-      <span class="poem-sign">— از دفترِ خیال</span>
-    </div>
+    <div class="login-stage">
+      <img class="login-logo" src="assets/img/logo-bg.png" alt="ویهان">
 
-    <div class="form-card auth-card login-card">
-      <form id="login-form" novalidate>
-        <div class="form-grid">
+      <div class="login-card">
+        <form id="login-form" novalidate>
           <div class="field">
             <label for="l-mobile">شماره موبایل</label>
             <input class="input" id="l-mobile" name="mobile" inputmode="tel" autocomplete="username" placeholder="۰۹۱۲۳۴۵۶۷۸۹">
@@ -43,12 +37,12 @@
             <input class="input" id="l-captcha" name="captcha" inputmode="numeric" autocomplete="off">
             <div class="field-error" aria-live="polite"></div>
           </div>
-          <button class="btn btn-primary btn-block" type="submit" id="login-submit">
+          <button class="btn btn-primary btn-block login-submit" type="submit" id="login-submit">
             <span class="vihan-loading-spinner" id="login-spinner" hidden></span>
             <span id="login-text">ورود</span>
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   </div>
 

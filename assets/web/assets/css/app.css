@@ -1,40 +1,39 @@
-/* طیف رنگی اپ: قرمز برند #C62828، صورتی روشن #fff4f4، متن #4a3032، مرز #f0dfe0 */
+/* طیف رنگی اپ: قرمز برند #C62828، صورتی روشن #fdf9f9 / #fff4f4، متن #4a3032، مرز #f0dfe0 */
 [hidden] { display: none !important; }
 .app-body { background: #fdf9f9; }
 .app-main { position: relative; }
-.app-view { padding-top: 18px; padding-bottom: 28px; }
+.app-view { padding-top: 12px; padding-bottom: 28px; }
 
-/* کادر لوگو و شعر */
-.identity-box { background: #fff4f4; border: 0.5px solid #f0dfe0; border-radius: 20px; padding: 22px 18px; box-shadow: 0 10px 30px rgba(100, 35, 35, .06); text-align: center; animation: fade-up .8s var(--ease) backwards; }
-.identity-logo-img { width: 104px; height: auto; display: block; margin: 0 auto 10px; }
-.identity-box .poem-mark { display: block; color: #bd252d; font-size: 16px; margin-bottom: 4px; }
-.identity-box p { font-family: var(--font-display); font-size: 17px; line-height: 2.1; margin: 4px 0; color: #4a3032; animation: fade-up .8s var(--ease) .15s backwards; }
-.identity-box p + p { animation-delay: .35s; }
-.identity-box .poem-sign { display: block; color: #b15d63; font-size: 12px; margin-top: 8px; }
+/* صفحه‌ی ورود: لوگو وسط و فرم زیر آن */
+.login-stage { min-height: calc(100vh - 80px); display: flex; flex-direction: column; justify-content: center; padding: 16px 0; }
+.login-logo { display: block; width: 170px; max-width: 52vw; height: auto; margin: 0 auto 32px; animation: fade-up .9s var(--ease) backwards; }
 
-/* فرم ورود */
-.login-card { margin-top: 18px; background: #fffafa; border: 0.5px solid #f0dfe0; border-radius: 16px; box-shadow: 0 10px 30px rgba(100, 35, 35, .05); animation: rise .9s var(--ease) .3s backwards; }
-.login-card .input { background: #fff; border-color: #e9c7ca; }
-.login-card label { color: #4a3032; }
-.captcha-q { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: #b51f2a; margin: 0 0 6px; }
+.login-card { background: #fff; border: 0.5px solid #f0dfe0; border-radius: 22px; padding: 24px 20px; box-shadow: 0 14px 36px rgba(100, 35, 35, .08); animation: rise .9s var(--ease) .15s backwards; }
+.login-card .field { margin-bottom: 14px; }
+.login-card label { display: block; font-size: 13px; color: #4a3032; margin-bottom: 6px; }
+.login-card .input { height: 48px; background: #fffafa; border: 1px solid #ecd3d5; border-radius: 12px; padding: 0 14px; font-size: 15px; transition: border-color .2s, box-shadow .2s; }
+.login-card .input:focus { outline: none; border-color: #C62828; box-shadow: 0 0 0 3px rgba(198, 40, 40, .12); }
+.login-card .field-error { color: #b51f2a; font-size: 12px; min-height: 0; margin-top: 4px; }
+
+.captcha-q { display: inline-block; font-family: var(--font-display); font-size: 17px; font-weight: 700; color: #b51f2a; background: #fff4f4; border: 1px solid #f0dfe0; border-radius: 10px; padding: 4px 12px; margin: 0 0 8px; }
 .captcha-q.fresh { animation: slideFade .55s ease; }
-#login-submit { background: #C62828; color: #fff; }
-#login-submit .vihan-loading-spinner { width: 18px; height: 18px; border-width: 2px; border-color: rgba(255, 255, 255, .4); border-top-color: #fff; display: inline-block; vertical-align: middle; margin-inline-end: 8px; }
+
+.login-submit { height: 52px; margin-top: 6px; background: #C62828; color: #fff; border-radius: 14px; font-size: 16px; font-weight: 600; box-shadow: 0 10px 22px rgba(198, 40, 40, .25); }
+.login-submit:active { transform: scale(.985); }
+.login-submit .vihan-loading-spinner { width: 18px; height: 18px; border-width: 2px; border-color: rgba(255, 255, 255, .4); border-top-color: #fff; display: inline-block; vertical-align: middle; margin-inline-end: 8px; }
 
 /* گنجینه */
 .view-enter { animation: slideFade .5s ease; }
-.app-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.app-title { margin: 0; font-size: 22px; color: #4a3032; }
-.lib-item { display: flex; align-items: center; gap: 14px; background: #fffafa; border: 0.5px solid #f0dfe0; border-radius: 16px; padding: 12px; margin-bottom: 12px; animation: fade-up .6s var(--ease) backwards; }
-.lib-cover { width: 72px; aspect-ratio: 2 / 3; flex-shrink: 0; border-radius: 8px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; font-weight: 700; line-height: 1.5; overflow: hidden; }
+.app-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 18px; }
+.app-title { margin: 0; font-family: var(--font-display); font-size: 26px; color: #4a3032; }
+.lib-item { display: flex; align-items: center; gap: 14px; background: #fff; border: 0.5px solid #f0dfe0; border-radius: 18px; padding: 12px; margin-bottom: 14px; box-shadow: 0 8px 22px rgba(100, 35, 35, .07); animation: fade-up .6s var(--ease) backwards; }
+.lib-cover { position: relative; width: 74px; aspect-ratio: 2 / 3; flex-shrink: 0; border-radius: 10px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; font-weight: 700; line-height: 1.5; overflow: hidden; box-shadow: 0 6px 14px rgba(100, 35, 35, .18); }
+.lib-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lib-meta { flex: 1; min-width: 0; }
 .lib-meta h3 { margin: 0 0 4px; font-size: 16px; color: #4a3032; }
-.lib-meta p { margin: 0 0 8px; font-size: 13px; color: #9c7f82; }
+.lib-meta p { margin: 0 0 10px; font-size: 13px; color: #9c7f82; }
+.lib-meta .btn { min-height: 0; padding: 8px 18px; border-radius: 10px; font-size: 14px; }
 
 @media (max-width: 380px) {
-  .identity-box p { font-size: 15px; }
+  .login-logo { width: 140px; margin-bottom: 26px; }
 }
-
-/* جلد واقعی کتاب از سرور */
-.lib-cover { position: relative; }
-.lib-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

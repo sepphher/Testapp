@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
-/// اگر آدرس عمومی (مثلاً ngrok) گرفتی، فقط همین خط را عوض کن.
 const String kServerUrl = 'http://127.0.0.1:8080';
 
 class ShopException implements Exception {
@@ -19,6 +19,7 @@ class ShopException implements Exception {
 }
 
 /// اتصال به همان سرور سایت (server.js).
+/// نشست مشتری ذخیره می‌شود تا بعد از بستن اپ لازم نباشد دوباره وارد شوی.
 class ApiShopRepository {
   ApiShopRepository({this.baseUrl = kServerUrl});
 
@@ -28,6 +29,11 @@ class ApiShopRepository {
 
   static const _timeout = Duration(seconds: 15);
   static const _palette = [0xFFC62828, 0xFF4A3032, 0xFFB15D63, 0xFF8C1C1C, 0xFF6B3A3E, 0xFF9F2029];
+
+  static const _kCookie = 'session_cookie';
+  static const _kCsrf = 'session_csrf';
+  static const _kName = 'user_name';
+  static const _kPhone = 'user_phone';
 
   bool get isLoggedIn => _cookie != null;
   String get cookieHeader => _cookie ?? '';
@@ -64,6 +70,32 @@ class ApiShopRepository {
     }
   }
 
+  Future<void> _saveSession(String name, String phone) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kCookie, _cookie ?? '');
+    await p.setString(_kCsrf, _csrf ?? '');
+    await p.setString(_kName, name);
+    await p.setString(_kPhone, phone);
+  }
+
+  Future<void> _clearSession() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kCookie);
+    await p.remove(_kCsrf);
+    await p.remove(_kName);
+    await p.remove(_kPhone);
+  }
+
+  /// اگر نشست قبلی ذخیره شده باشد، کاربرش را برمی‌گرداند. بررسی اعتبار با گرفتن گنجینه انجام می‌شود.
+  Future<AppUser?> restoreSession() async {
+    final p = await SharedPreferences.getInstance();
+    final cookie = p.getString(_kCookie) ?? '';
+    if (cookie.isEmpty) return null;
+    _cookie = cookie;
+    _csrf = p.getString(_kCsrf);
+    return AppUser(name: p.getString(_kName) ?? '', phone: p.getString(_kPhone) ?? '');
+  }
+
   void forget() {
     _cookie = null;
     _csrf = null;
@@ -88,7 +120,9 @@ class ApiShopRepository {
     final data = _json(res);
     _csrf = data['csrf'] as String?;
     final user = data['user'] as Map<String, dynamic>? ?? {};
-    return AppUser(name: (user['name'] ?? '').toString(), phone: mobile);
+    final name = (user['name'] ?? '').toString();
+    await _saveSession(name, mobile);
+    return AppUser(name: name, phone: mobile);
   }
 
   /// گنجینه‌ی همین حساب را از سرور می‌گیرد؛ هر بار که صدا زده شود، داده‌ی تازه می‌گیرد.
@@ -99,6 +133,7 @@ class ApiShopRepository {
         ));
     if (res.statusCode == 401) {
       forget();
+      await _clearSession();
       throw ShopException('نشست شما تمام شده. دوباره وارد شوید.', expired: true);
     }
     if (res.statusCode != 200) {
@@ -130,5 +165,6 @@ class ApiShopRepository {
       } catch (_) {}
     }
     forget();
+    await _clearSession();
   }
 }

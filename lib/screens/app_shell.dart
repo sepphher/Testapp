@@ -21,6 +21,7 @@ class _AppShellState extends State<AppShell> {
   late final WebViewController _web;
   AppUser? _user;
   List<Book> _library = [];
+  bool _restoreChecked = false;
 
   @override
   void initState() {
@@ -29,6 +30,9 @@ class _AppShellState extends State<AppShell> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFFDF9F9))
       ..addJavaScriptChannel('VihanBridge', onMessageReceived: _onMessage)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (_) => _restoreSession(),
+      ))
       ..loadFlutterAsset('assets/web/index.html');
   }
 
@@ -43,6 +47,22 @@ class _AppShellState extends State<AppShell> {
       _open(data['id'] as int);
     } else if (action == 'refresh') {
       _refreshLibrary();
+    }
+  }
+
+  /// فقط یک بار در هر بار باز شدن اپ: اگر نشست ذخیره‌شده باشد و هنوز معتبر باشد، گنجینه نشان داده می‌شود.
+  Future<void> _restoreSession() async {
+    if (_restoreChecked) return;
+    _restoreChecked = true;
+    final saved = await _repo.restoreSession();
+    if (saved == null) return;
+    try {
+      final library = await _repo.getLibrary();
+      _user = saved;
+      _library = library;
+      await _web.runJavaScript('VihanApp.autoLogin(${jsonEncode(library.map(_bookJson).toList())})');
+    } catch (_) {
+      // نشست منقضی شده یا سرور روشن نیست؛ صفحه‌ی ورود همان‌طور باقی می‌ماند.
     }
   }
 

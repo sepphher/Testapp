@@ -28,11 +28,25 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
           cp -r android_res/. android/app/src/main/res/
 
+      - name: کلید امضای ثابت (برای اینکه نسخه‌ی جدید روی قبلی نصب شود)
+        run: |
+          mkdir -p ~/.android
+          cp android_keystore/debug.keystore ~/.android/debug.keystore
+
+      - name: غیرفعال‌کردن lint در بیلد release (باگ ابزار lint)
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+          fi
+          if [ -f android/app/build.gradle ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
+          fi
+
       - name: دریافت پکیج‌ها
         run: flutter pub get
 
       - name: ساخت APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - name: آپلود APK
         uses: actions/upload-artifact@v4

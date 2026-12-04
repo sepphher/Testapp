@@ -131,6 +131,10 @@
       newCaptcha();
     },
     setLibrary: renderLibrary,
+    autoLogin: function (books) {
+      renderLibrary(books);
+      showLibrary();
+    },
     sessionExpired: function (message) {
       setBusy(false);
       showLogin(message);

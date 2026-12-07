@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
-const String kServerUrl = 'https://avenue-grumbling-bovine.ngrok-free.dev';
+const String kServerUrl = 'https://vihanpub.ir';
 
 class ShopException implements Exception {
   ShopException(this.message, {this.expired = false});

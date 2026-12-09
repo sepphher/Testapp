@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../data/offline_store.dart';
 import '../data/shop_repository.dart';
 import '../models/models.dart';
 import 'reader_screen.dart';
 
 /// پوسته‌ی اپ: صفحه‌ی ورود و گنجینه از HTML/CSS/JS سایت هستند.
-/// داده‌ها از سرور سایت گرفته می‌شوند و از طریق پل VihanBridge به صفحه برمی‌گردند.
+/// گنجینه و کتاب‌ها از سرور می‌آیند و روی گوشی برای خواندن آفلاین ذخیره می‌شوند.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -17,11 +18,15 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _maxOfflineDays = 30;
+
   final ApiShopRepository _repo = ApiShopRepository();
+  final OfflineStore _store = OfflineStore();
   late final WebViewController _web;
   AppUser? _user;
   List<Book> _library = [];
   bool _restoreChecked = false;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -50,19 +55,59 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  /// فقط یک بار در هر بار باز شدن اپ: اگر نشست ذخیره‌شده باشد و هنوز معتبر باشد، گنجینه نشان داده می‌شود.
+  /// فقط یک بار در هر بار باز شدن اپ.
   Future<void> _restoreSession() async {
     if (_restoreChecked) return;
     _restoreChecked = true;
     final saved = await _repo.restoreSession();
     if (saved == null) return;
+
+    final last = await _store.lastOnline();
+    if (last == null || DateTime.now().difference(last).inDays >= _maxOfflineDays) {
+      // بیش از ۳۰ روز بدون اتصال: دوباره ورود لازم است
+      await _repo.logout();
+      await _store.clearAll();
+      return;
+    }
+
     try {
       final library = await _repo.getLibrary();
-      _user = saved;
-      _library = library;
-      await _web.runJavaScript('VihanApp.autoLogin(${jsonEncode(library.map(_bookJson).toList())})');
+      await _applyLibrary(saved, library);
+      await _pushLibrary(library, auto: true);
+    } on ShopException catch (e) {
+      if (e.expired) {
+        await _store.clearAll();
+        return;
+      }
+      await _useCachedLibrary(saved);
     } catch (_) {
-      // نشست منقضی شده یا سرور روشن نیست؛ صفحه‌ی ورود همان‌طور باقی می‌ماند.
+      await _useCachedLibrary(saved);
+    }
+  }
+
+  Future<void> _useCachedLibrary(AppUser user) async {
+    final cached = await _store.loadLibrary();
+    if (cached.isEmpty) return;
+    _user = user;
+    _library = cached;
+    await _pushLibrary(cached, auto: true);
+  }
+
+  Future<void> _applyLibrary(AppUser user, List<Book> library) async {
+    _user = user;
+    _library = library;
+    await _store.saveLibrary(library);
+    await _store.touchOnline();
+    await _store.pruneTo(library);
+    _syncDownloads(library);
+  }
+
+  Future<void> _pushLibrary(List<Book> library, {bool auto = false}) async {
+    final payload = jsonEncode(library.map(_bookJson).toList());
+    if (auto) {
+      await _web.runJavaScript('VihanApp.autoLogin($payload)');
+    } else {
+      await _web.runJavaScript('VihanApp.setLibrary($payload)');
     }
   }
 
@@ -70,10 +115,9 @@ class _AppShellState extends State<AppShell> {
     try {
       final user = await _repo.login(mobile, password);
       final library = await _repo.getLibrary();
-      _user = user;
-      _library = library;
+      await _applyLibrary(user, library);
       await _web.runJavaScript('VihanApp.loginResult(true, "")');
-      await _web.runJavaScript('VihanApp.setLibrary(${jsonEncode(library.map(_bookJson).toList())})');
+      await _pushLibrary(library);
     } on ShopException catch (e) {
       await _web.runJavaScript('VihanApp.loginResult(false, ${jsonEncode(e.message)})');
     } catch (_) {
@@ -82,24 +126,46 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _refreshLibrary() async {
-    if (!_repo.isLoggedIn) return;
+    if (!_repo.isLoggedIn || _user == null) return;
     try {
       final library = await _repo.getLibrary();
-      _library = library;
-      await _web.runJavaScript('VihanApp.setLibrary(${jsonEncode(library.map(_bookJson).toList())})');
+      await _applyLibrary(_user!, library);
+      await _pushLibrary(library);
     } on ShopException catch (e) {
       if (e.expired) {
         _user = null;
         _library = [];
+        await _store.clearAll();
         await _web.runJavaScript('VihanApp.sessionExpired(${jsonEncode(e.message)})');
       }
+      // اگر فقط اینترنت نبود، فهرست ذخیره‌شده همان‌طور می‌ماند
     } catch (_) {}
+  }
+
+  /// دانلود بی‌صدا: کتاب‌هایی که هنوز روی گوشی نیستند، یکی‌یکی و در پس‌زمینه گرفته می‌شوند.
+  Future<void> _syncDownloads(List<Book> library) async {
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      for (final b in library) {
+        if (await _store.hasBook(b.id, b.version)) continue;
+        try {
+          final raw = await _repo.downloadPdf(b.id);
+          await _store.saveBook(b.id, b.version, raw);
+        } catch (_) {
+          // اگر نشد، دفعه‌ی بعد دوباره امتحان می‌شود
+        }
+      }
+    } finally {
+      _syncing = false;
+    }
   }
 
   Future<void> _logout() async {
     _user = null;
     _library = [];
     await _repo.logout();
+    await _store.clearAll();
   }
 
   void _open(int id) {
@@ -108,7 +174,9 @@ class _AppShellState extends State<AppShell> {
     for (final book in _library) {
       if (book.id == id) {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ReaderScreen(book: book, user: user, repo: _repo)),
+          MaterialPageRoute(
+            builder: (_) => ReaderScreen(book: book, user: user, repo: _repo, store: _store),
+          ),
         );
         return;
       }

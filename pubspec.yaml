@@ -1,7 +1,7 @@
 name: vihanpub_app
 description: اپ انتشارات ویهان
 publish_to: 'none'
-version: 1.0.1+1
+version: 1.0.2+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -13,6 +13,10 @@ dependencies:
   no_screenshot: ^0.3.0
   http: ^1.2.2
   shared_preferences: ^2.2.3
+  path_provider: ^2.1.4
+  flutter_secure_storage: ^9.2.2
+  encrypt: ^5.0.3
+  pdfx: ^2.6.0
 
 dev_dependencies:
   flutter_test:

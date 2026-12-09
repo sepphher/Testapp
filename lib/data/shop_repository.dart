@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
-const String kServerUrl = 'https://vihanpub.ir';
+/// اگر آدرس عمومی (مثلاً ngrok یا دامنه) گرفتی، فقط همین خط را عوض کن.
+const String kServerUrl = 'http://127.0.0.1:8080';
 
 class ShopException implements Exception {
   ShopException(this.message, {this.expired = false});
@@ -19,7 +20,7 @@ class ShopException implements Exception {
 }
 
 /// اتصال به همان سرور سایت (server.js).
-/// نشست مشتری ذخیره می‌شود تا بعد از بستن اپ لازم نباشد دوباره وارد شوی.
+/// نشست مشتری ذخیره می‌شود تا تا ۳۰ روز لازم نباشد دوباره وارد شوی.
 class ApiShopRepository {
   ApiShopRepository({this.baseUrl = kServerUrl});
 
@@ -28,6 +29,7 @@ class ApiShopRepository {
   String? _csrf;
 
   static const _timeout = Duration(seconds: 15);
+  static const _downloadTimeout = Duration(seconds: 180);
   static const _palette = [0xFFC62828, 0xFF4A3032, 0xFFB15D63, 0xFF8C1C1C, 0xFF6B3A3E, 0xFF9F2029];
 
   static const _kCookie = 'session_cookie';
@@ -45,11 +47,11 @@ class ApiShopRepository {
         if (_cookie != null) 'Cookie': _cookie!,
       };
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
+  Future<http.Response> _send(Future<http.Response> Function() call, {Duration? timeout}) async {
     try {
-      return await call().timeout(_timeout);
+      return await call().timeout(timeout ?? _timeout);
     } catch (_) {
-      throw ShopException('به سرور وصل نشد. بررسی کنید سرور در ترموکس روشن باشد.');
+      throw ShopException('به سرور وصل نشد. اینترنت یا سرور را بررسی کنید.');
     }
   }
 
@@ -86,7 +88,7 @@ class ApiShopRepository {
     await p.remove(_kPhone);
   }
 
-  /// اگر نشست قبلی ذخیره شده باشد، کاربرش را برمی‌گرداند. بررسی اعتبار با گرفتن گنجینه انجام می‌شود.
+  /// اگر نشست قبلی ذخیره شده باشد، کاربرش را برمی‌گرداند. اعتبارش بعداً با گرفتن گنجینه بررسی می‌شود.
   Future<AppUser?> restoreSession() async {
     final p = await SharedPreferences.getInstance();
     final cookie = p.getString(_kCookie) ?? '';
@@ -125,7 +127,7 @@ class ApiShopRepository {
     return AppUser(name: name, phone: mobile);
   }
 
-  /// گنجینه‌ی همین حساب را از سرور می‌گیرد؛ هر بار که صدا زده شود، داده‌ی تازه می‌گیرد.
+  /// گنجینه‌ی همین حساب را از سرور می‌گیرد.
   Future<List<Book>> getLibrary() async {
     final res = await _send(() => http.get(
           Uri.parse('$baseUrl/app-api/library'),
@@ -152,6 +154,23 @@ class ApiShopRepository {
           version: (list[i]['version'] as num?)?.toInt() ?? 0,
         ),
     ];
+  }
+
+  /// فایل کامل PDF یک کتاب خریداری‌شده را می‌گیرد (فقط برای ذخیره‌ی رمزگذاری‌شده روی گوشی).
+  Future<List<int>> downloadPdf(int id) async {
+    final res = await _send(() => http.get(
+          Uri.parse('$baseUrl/app-api/file/$id'),
+          headers: _headers,
+        ), timeout: _downloadTimeout);
+    if (res.statusCode == 401) {
+      forget();
+      await _clearSession();
+      throw ShopException('نشست شما تمام شده. دوباره وارد شوید.', expired: true);
+    }
+    if (res.statusCode != 200) {
+      throw ShopException('دانلود کتاب انجام نشد.');
+    }
+    return res.bodyBytes;
   }
 
   Future<void> logout() async {

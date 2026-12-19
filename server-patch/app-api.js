@@ -66,7 +66,12 @@ async function handle(req, res, url, ctx) {
       try { st = fs.statSync(fullPath); } catch (e) { continue; }
       let pages = 0;
       try { pages = await pageCount(fullPath, st); } catch (e) { pages = 0; }
-      full.push({ id: p.id, title: p.t, author: p.a, img: p.img || '', pages, version: Math.floor(st.mtimeMs) });
+      full.push({
+        id: p.id, title: p.t, author: p.a, img: p.img || '',
+        c1: p.c1 || '#C62828', c2: p.c2 || '#8FCC1A',
+        p: Number.isInteger(p.p) ? p.p : 0, icon: p.icon || '',
+        pages, version: Math.floor(st.mtimeMs)
+      });
     }
     return H.sendJSON(res, 200, { ok: true, full });
   }

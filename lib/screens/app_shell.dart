@@ -217,6 +217,9 @@ class _AppShellState extends State<AppShell> {
         'pages': b.pages,
         'cover': _coverUrl(b.img),
         'color': '#${(b.coverColor & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+        'color2': '#${(b.coverColor2 & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+        'pattern': b.coverPattern.clamp(0, 4),
+        'icon': b.icon,
       };
 
   @override

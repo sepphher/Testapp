@@ -33,6 +33,18 @@ class ApiShopRepository {
   static const _downloadTimeout = Duration(seconds: 180);
   static const _palette = [0xFFC62828, 0xFF4A3032, 0xFFB15D63, 0xFF8C1C1C, 0xFF6B3A3E, 0xFF9F2029];
 
+  int _coverColor(dynamic raw, int fallback) {
+    if (raw is num) return raw.toInt();
+    final value = (raw ?? '').toString().trim().replaceFirst('#', '');
+    if (RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+      return 0xFF000000 | int.parse(value, radix: 16);
+    }
+    if (RegExp(r'^[0-9a-fA-F]{8}$').hasMatch(value)) {
+      return int.parse(value, radix: 16);
+    }
+    return fallback;
+  }
+
   static const _kCookie = 'session_cookie';
   static const _kCsrf = 'session_csrf';
   static const _kName = 'user_name';
@@ -150,7 +162,10 @@ class ApiShopRepository {
           title: (list[i]['title'] ?? '').toString(),
           author: (list[i]['author'] ?? '').toString(),
           pages: (list[i]['pages'] as num?)?.toInt() ?? 0,
-          coverColor: _palette[i % _palette.length],
+          coverColor: _coverColor(list[i]['c1'], _palette[i % _palette.length]),
+          coverColor2: _coverColor(list[i]['c2'], 0xFF8FCC1A),
+          coverPattern: (list[i]['p'] as num?)?.toInt() ?? 0,
+          icon: (list[i]['icon'] ?? '').toString(),
           img: (list[i]['img'] ?? '').toString(),
           version: (list[i]['version'] as num?)?.toInt() ?? 0,
         ),

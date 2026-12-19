@@ -78,11 +78,21 @@
       return;
     }
     box.innerHTML = books.map(function (b, i) {
-      var cover = b.cover
-        ? '<img src="' + esc(b.cover) + '" alt="جلد ' + esc(b.title) + '" loading="lazy" onerror="this.onerror=null;this.remove();this.parentNode.classList.add(\'cover-missing\');this.parentNode.textContent=\'جلد در دسترس نیست\';">'
-        : '<span>' + esc(b.title) + '</span>';
+      var cover;
+      if (b.cover) {
+        cover = '<div class="cover cover-img lib-cover-art" style="--c1:' + esc(b.color) + ';--c2:' + esc(b.color2 || '#8FCC1A') + '">' +
+          '<img src="' + esc(b.cover) + '" alt="جلد ' + esc(b.title) + '" loading="lazy" onerror="this.onerror=null;this.style.display=\'none\';this.parentNode.classList.add(\'cover-image-error\');">' +
+          '<div class="cover-fallback-content"><span class="cover-pub">انتشارات ویهان</span><strong class="cover-title">' + esc(b.title) + '</strong><span class="cover-author">' + esc(b.author || '') + '</span></div>' +
+          '</div>';
+      } else {
+        var pattern = Math.max(0, Math.min(4, Number(b.pattern) || 0));
+        cover = '<div class="cover p' + pattern + ' lib-cover-art" style="--c1:' + esc(b.color || '#C62828') + ';--c2:' + esc(b.color2 || '#8FCC1A') + '">' +
+          '<span class="cover-pub">انتشارات ویهان</span>' +
+          '<strong class="cover-title">' + esc(b.title) + '</strong>' +
+          '<span class="cover-author">' + esc(b.author || '') + '</span></div>';
+      }
       return '<article class="lib-item" style="animation-delay:' + (i * 70) + 'ms">' +
-        '<div class="lib-cover" style="background:' + esc(b.color) + '">' + cover + '</div>' +
+        '<div class="lib-cover" data-title="' + esc(b.title) + '" data-author="' + esc(b.author || '') + '">' + cover + '</div>' +
         '<div class="lib-meta"><h3>' + esc(b.title) + '</h3>' +
         '<p class="muted">' + esc(b.author) + ' • ' + fa(b.pages) + ' صفحه</p>' +
         '<div class="lib-actions">' +

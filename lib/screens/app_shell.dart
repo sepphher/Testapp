@@ -99,7 +99,6 @@ class _AppShellState extends State<AppShell> {
     await _store.saveLibrary(library);
     await _store.touchOnline();
     await _store.pruneTo(library);
-    _syncDownloads(library);
   }
 
   Future<void> _pushLibrary(List<Book> library, {bool auto = false}) async {
@@ -183,16 +182,24 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  String _coverUrl(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return '';
+    final parsed = Uri.tryParse(value);
+    if (parsed != null && (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+      return value;
+    }
+    // مقدار img در دیتابیس ممکن است uploads/x.jpg یا /uploads/x.jpg باشد.
+    final path = value.startsWith('/') ? value : '/$value';
+    return Uri.parse(kServerUrl).resolve(path).toString();
+  }
+
   Map<String, Object> _bookJson(Book b) => {
         'id': b.id,
         'title': b.title,
         'author': b.author,
         'pages': b.pages,
-        'cover': b.img.isEmpty
-            ? ''
-            : (Uri.tryParse(b.img)?.hasScheme == true
-                ? b.img
-                : Uri.parse(kServerUrl).resolve(b.img).toString()),
+        'cover': _coverUrl(b.img),
         'color': '#${(b.coverColor & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
       };
 

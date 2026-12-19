@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,7 +8,7 @@ import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
 /// اگر آدرس عمومی (مثلاً ngrok یا دامنه) گرفتی، فقط همین خط را عوض کن.
-const String kServerUrl = 'https://vihanpub.ir';
+const String kServerUrl = 'http://127.0.0.1:8080';
 
 class ShopException implements Exception {
   ShopException(this.message, {this.expired = false});
@@ -154,6 +155,36 @@ class ApiShopRepository {
           version: (list[i]['version'] as num?)?.toInt() ?? 0,
         ),
     ];
+  }
+
+  /// دریافت تصویر یک صفحه از کتاب خریداری‌شده؛ سرور PDF کامل را به اپ نمی‌دهد.
+  Future<Uint8List> getPage(int id, int page) async {
+    final res = await _send(() => http.get(
+          Uri.parse('$baseUrl/app-api/page/$id/$page.jpg'),
+          headers: _headers,
+        ), timeout: _downloadTimeout);
+    if (res.statusCode == 401) {
+      forget();
+      await _clearSession();
+      throw ShopException('نشست شما تمام شده. دوباره وارد شوید.', expired: true);
+    }
+    if (res.statusCode == 403) {
+      throw ShopException('این کتاب در گنجینه‌ی حساب شما نیست.');
+    }
+    if (res.statusCode == 404) {
+      throw ShopException('صفحه یا فایل کتاب روی سرور پیدا نشد.');
+    }
+    if (res.statusCode != 200) {
+      final detail = utf8.decode(res.bodyBytes, allowMalformed: true);
+      throw ShopException(detail.isNotEmpty && detail.length < 240
+          ? detail
+          : 'دریافت صفحه از سرور انجام نشد (کد ${res.statusCode}).');
+    }
+    final type = (res.headers['content-type'] ?? '').toLowerCase();
+    if (!type.contains('image/jpeg') && !type.contains('image/jpg')) {
+      throw ShopException('سرور به‌جای تصویر صفحه، پاسخ نامعتبر فرستاد.');
+    }
+    return Uint8List.fromList(res.bodyBytes);
   }
 
   /// فایل کامل PDF یک کتاب خریداری‌شده را می‌گیرد (فقط برای ذخیره‌ی رمزگذاری‌شده روی گوشی).

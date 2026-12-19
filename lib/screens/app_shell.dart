@@ -188,7 +188,11 @@ class _AppShellState extends State<AppShell> {
         'title': b.title,
         'author': b.author,
         'pages': b.pages,
-        'cover': b.img.isEmpty ? '' : '$kServerUrl${b.img}',
+        'cover': b.img.isEmpty
+            ? ''
+            : (Uri.tryParse(b.img)?.hasScheme == true
+                ? b.img
+                : Uri.parse(kServerUrl).resolve(b.img).toString()),
         'color': '#${(b.coverColor & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
       };
 

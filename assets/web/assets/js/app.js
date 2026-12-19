@@ -79,7 +79,7 @@
     }
     box.innerHTML = books.map(function (b, i) {
       var cover = b.cover
-        ? '<img src="' + esc(b.cover) + '" alt="" loading="lazy">'
+        ? '<img src="' + esc(b.cover) + '" alt="جلد ' + esc(b.title) + '" loading="lazy" onerror="this.remove();this.parentNode.textContent=' + JSON.stringify(b.title || 'کتاب') + '">'
         : '<span>' + esc(b.title) + '</span>';
       return '<article class="lib-item" style="animation-delay:' + (i * 70) + 'ms">' +
         '<div class="lib-cover" style="background:' + esc(b.color) + '">' + cover + '</div>' +

@@ -6,8 +6,8 @@ import 'package:pdfx/pdfx.dart';
 import '../data/offline_store.dart';
 import '../data/shop_repository.dart';
 import '../models/models.dart';
-import '../utils/format.dart';
 import '../widgets/watermark.dart';
+import '../utils/format.dart';
 
 const _readerBackground = Color(0xFF4A3032);
 
@@ -23,8 +23,7 @@ String pageCode(String phone, int bookId) {
   return 'VP-${h.toRadixString(16).toUpperCase().padLeft(8, '0')}';
 }
 
-/// نمایشگر کتاب: PDF از روی گوشی (رمزگذاری‌شده) خوانده می‌شود؛ اگر هنوز نیست، یک بار دانلود می‌شود.
-/// پرش به صفحه از منوی سه‌نقطه، و اسلایدر عمودی سمت راست برای جابه‌جایی سریع.
+/// نمایشگر کتاب. PDF از روی گوشی (رمزگذاری‌شده) خوانده می‌شود؛ اگر هنوز نیست، یک بار دانلود می‌شود.
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
     super.key,
@@ -47,7 +46,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   PdfController? _controller;
   String? _error;
   bool _loading = true;
-  int _page = 1;
+  int _currentPage = 1;
+  int _totalPages = 1;
 
   @override
   void initState() {
@@ -61,8 +61,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
     super.dispose();
   }
 
-  int get _pageCount => widget.book.pages > 0 ? widget.book.pages : 1;
-
   Future<void> _open() async {
     final book = widget.book;
     try {
@@ -74,13 +72,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
         await widget.store.saveBook(book.id, book.version, raw);
         bytes = Uint8List.fromList(raw);
       }
-      final controller = PdfController(document: PdfDocument.openData(bytes));
+
+      final document = await PdfDocument.openData(bytes);
+      final controller = PdfController(
+        document: Future<PdfDocument>.value(document),
+        initialPage: 1,
+      );
       if (!mounted) {
         controller.dispose();
         return;
       }
       setState(() {
         _controller = controller;
+        _totalPages = document.pagesCount;
+        _currentPage = 1;
         _loading = false;
       });
     } on ShopException catch (e) {
@@ -98,52 +103,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  void _goTo(int page) {
-    final c = _controller;
-    if (c == null) return;
-    final target = page.clamp(1, _pageCount);
-    c.jumpToPage(target);
-    setState(() => _page = target);
+  void _goToPage(double value) {
+    final page = value.round().clamp(1, _totalPages).toInt();
+    _controller?.jumpToPage(page);
+    setState(() => _currentPage = page);
   }
 
-  Future<void> _askPage() async {
-    final input = TextEditingController();
-    final result = await showDialog<int>(
-      context: context,
-      builder: (ctx) {
-        String? err;
-        return StatefulBuilder(
-          builder: (ctx, setD) => AlertDialog(
-            title: const Text('برو به صفحه'),
-            content: TextField(
-              controller: input,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                hintText: '۱ تا ${toFa(_pageCount)}',
-                errorText: err,
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
-              FilledButton(
-                onPressed: () {
-                  final n = int.tryParse(input.text.trim());
-                  if (n == null || n < 1 || n > _pageCount) {
-                    setD(() => err = 'شماره‌ی صفحه بین ۱ و ${toFa(_pageCount)} باشد');
-                    return;
-                  }
-                  Navigator.pop(ctx, n);
-                },
-                child: const Text('برو'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    input.dispose();
-    if (result != null) _goTo(result);
+  void _changePage(int delta) {
+    final page = (_currentPage + delta).clamp(1, _totalPages).toInt();
+    if (page == _currentPage) return;
+    _controller?.jumpToPage(page);
+    setState(() => _currentPage = page);
   }
 
   @override
@@ -153,7 +123,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
     Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: CircularProgressIndicator(color: Colors.white));
     } else if (_error != null) {
       body = Center(
         child: Padding(
@@ -168,31 +138,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
           PdfView(
             controller: _controller!,
             scrollDirection: Axis.horizontal,
-            backgroundDecoration: const BoxDecoration(color: Color(0xFF2B2B2B)),
             onPageChanged: (page) {
-              if (mounted && page != _page) setState(() => _page = page);
+              if (mounted && page != _currentPage) {
+                setState(() => _currentPage = page);
+              }
             },
+            backgroundDecoration: const BoxDecoration(color: Color(0xFF2B2B2B)),
           ),
           Watermark(text: mark),
-          Positioned(
-            top: 12,
-            bottom: 44,
-            right: 0,
-            width: 44,
-            child: RotatedBox(
-              quarterTurns: 1,
-              child: Slider(
-                min: 1,
-                max: _pageCount.toDouble(),
-                divisions: _pageCount > 1 ? _pageCount - 1 : null,
-                value: _page.clamp(1, _pageCount).toDouble(),
-                activeColor: const Color(0xFFE0A0A4),
-                inactiveColor: Colors.white24,
-                onChanged: (v) => setState(() => _page = v.round()),
-                onChangeEnd: (v) => _goTo(v.round()),
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -203,30 +156,60 @@ class _ReaderScreenState extends State<ReaderScreen> {
         backgroundColor: _readerBackground,
         foregroundColor: Colors.white,
         title: Text(book.title, style: const TextStyle(fontSize: 16, color: Colors.white)),
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            onSelected: (v) {
-              if (v == 'goto') _askPage();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem<String>(value: 'goto', child: Text('برو به صفحه')),
-            ],
-          ),
-        ],
       ),
       body: body,
-      bottomNavigationBar: _loading || _error != null
-          ? null
-          : Container(
-              color: _readerBackground,
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              alignment: Alignment.center,
-              child: Text(
-                'صفحه ${toFa(_page)} از ${toFa(_pageCount)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+      bottomNavigationBar: (!_loading && _error == null)
+          ? SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF382629),
+                  border: Border(top: BorderSide(color: Color(0xFF76575B), width: 0.6)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'صفحه قبل',
+                          onPressed: _currentPage > 1 ? () => _changePage(-1) : null,
+                          color: Colors.white,
+                          disabledColor: Colors.white30,
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: _currentPage.clamp(1, _totalPages).toDouble(),
+                            min: 1,
+                            max: (_totalPages > 1 ? _totalPages : 2).toDouble(),
+                            onChanged: _totalPages > 1
+                                ? (value) => setState(() => _currentPage = value.round())
+                                : null,
+                            onChangeEnd: _totalPages > 1 ? _goToPage : null,
+                            activeColor: const Color(0xFFE7A0A5),
+                            inactiveColor: const Color(0xFF795B60),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'صفحه بعد',
+                          onPressed: _currentPage < _totalPages ? () => _changePage(1) : null,
+                          color: Colors.white,
+                          disabledColor: Colors.white30,
+                          icon: const Icon(Icons.chevron_left_rounded),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      'صفحه ${toFa(_currentPage)} از ${toFa(_totalPages)}',
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            )
+          : null,
     );
   }
 }

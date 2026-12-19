@@ -8,7 +8,7 @@ import '../models/models.dart';
 
 /// آدرس سرور. برای تست با ترموکس همین است.
 /// اگر آدرس عمومی (مثلاً ngrok یا دامنه) گرفتی، فقط همین خط را عوض کن.
-const String kServerUrl = 'https://vihanpub.ir';
+const String kServerUrl = 'http://127.0.0.1:8080';
 
 class ShopException implements Exception {
   ShopException(this.message, {this.expired = false});
@@ -140,7 +140,7 @@ class ApiShopRepository {
       throw ShopException('نشست شما تمام شده. دوباره وارد شوید.', expired: true);
     }
     if (res.statusCode != 200) {
-      throw ShopException('گنجینه دریافت نشد. سرور را بررسی کنید.');
+      throw ShopException('گنجینه دریافت نشد (کد ${res.statusCode}). آدرس: $baseUrl/app-api/library');
     }
     final list = (_json(res)['full'] as List?) ?? const [];
     return [

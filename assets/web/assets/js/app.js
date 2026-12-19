@@ -79,7 +79,7 @@
     }
     box.innerHTML = books.map(function (b, i) {
       var cover = b.cover
-        ? '<img src="' + esc(b.cover) + '" alt="جلد ' + esc(b.title) + '" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'cover-missing\');this.parentNode.setAttribute(\'aria-label\', ' + JSON.stringify(b.title || 'کتاب') + ')">'
+        ? '<img src="' + esc(b.cover) + '" alt="جلد ' + esc(b.title) + '" loading="lazy" onerror="this.onerror=null;this.remove();this.parentNode.classList.add(\'cover-missing\');this.parentNode.textContent=\'جلد در دسترس نیست\';">'
         : '<span>' + esc(b.title) + '</span>';
       return '<article class="lib-item" style="animation-delay:' + (i * 70) + 'ms">' +
         '<div class="lib-cover" style="background:' + esc(b.color) + '">' + cover + '</div>' +

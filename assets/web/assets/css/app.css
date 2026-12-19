@@ -37,3 +37,5 @@
 @media (max-width: 380px) {
   .login-logo { width: 140px; margin-bottom: 26px; }
 }
+
+.lib-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.offline-status{min-height:18px;margin:7px 0 0;color:#8b6268;font-size:12px;line-height:1.7}

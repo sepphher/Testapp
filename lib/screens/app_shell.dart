@@ -26,6 +26,7 @@ class _AppShellState extends State<AppShell> {
   AppUser? _user;
   List<Book> _library = [];
   bool _restoreChecked = false;
+  final Map<int, Future<void>> _bookDownloads = {};
   bool _syncing = false;
 
   @override
@@ -99,6 +100,8 @@ class _AppShellState extends State<AppShell> {
     await _store.saveLibrary(library);
     await _store.touchOnline();
     await _store.pruneTo(library);
+    // دریافت خودکار و بی‌صدای PDF کامل در پس‌زمینه؛ بدون دکمه یا اعلان برای کاربر.
+    _syncDownloads(library);
   }
 
   Future<void> _pushLibrary(List<Book> library, {bool auto = false}) async {
@@ -141,23 +144,34 @@ class _AppShellState extends State<AppShell> {
     } catch (_) {}
   }
 
-  /// دانلود بی‌صدا: کتاب‌هایی که هنوز روی گوشی نیستند، یکی‌یکی و در پس‌زمینه گرفته می‌شوند.
+  /// دریافت PDF کامل کتاب‌ها به‌صورت خودکار و بی‌صدا در پس‌زمینه.
+  /// هر کتاب فقط یک بار دریافت و در فضای خصوصی اپ رمزگذاری می‌شود.
   Future<void> _syncDownloads(List<Book> library) async {
     if (_syncing) return;
     _syncing = true;
     try {
-      for (final b in library) {
-        if (await _store.hasBook(b.id, b.version)) continue;
+      for (final book in library) {
         try {
-          final raw = await _repo.downloadPdf(b.id);
-          await _store.saveBook(b.id, b.version, raw);
+          await _downloadBookSilently(book);
         } catch (_) {
-          // اگر نشد، دفعه‌ی بعد دوباره امتحان می‌شود
+          // در صورت نبود اینترنت، در اجرای بعدی اپ دوباره تلاش می‌شود.
         }
       }
     } finally {
       _syncing = false;
     }
+  }
+
+  Future<void> _downloadBookSilently(Book book) {
+    final existing = _bookDownloads[book.id];
+    if (existing != null) return existing;
+    final job = () async {
+      if (await _store.hasBook(book.id, book.version)) return;
+      final bytes = await _repo.downloadPdf(book.id);
+      await _store.saveBook(book.id, book.version, bytes);
+    }();
+    _bookDownloads[book.id] = job;
+    return job.whenComplete(() { _bookDownloads.remove(book.id); });
   }
 
   Future<void> _logout() async {
@@ -167,11 +181,13 @@ class _AppShellState extends State<AppShell> {
     await _store.clearAll();
   }
 
-  void _open(int id) {
+  Future<void> _open(int id) async {
     final user = _user;
     if (user == null) return;
     for (final book in _library) {
       if (book.id == id) {
+        try { await _downloadBookSilently(book); } catch (_) {}
+        if (!mounted) return;
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => ReaderScreen(book: book, user: user, repo: _repo, store: _store),

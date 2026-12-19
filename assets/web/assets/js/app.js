@@ -85,7 +85,9 @@
         '<div class="lib-cover" style="background:' + esc(b.color) + '">' + cover + '</div>' +
         '<div class="lib-meta"><h3>' + esc(b.title) + '</h3>' +
         '<p class="muted">' + esc(b.author) + ' • ' + fa(b.pages) + ' صفحه</p>' +
-        '<button class="btn btn-primary" type="button" data-id="' + Number(b.id) + '">مطالعه</button></div>' +
+        '<div class="lib-actions">' +
+        '<button class="btn btn-primary" type="button" data-id="' + Number(b.id) + '">مطالعه</button>' +
+        '</div></div>' +
         '</article>';
     }).join('');
     box.querySelectorAll('button[data-id]').forEach(function (btn) {
@@ -139,7 +141,7 @@
       setBusy(false);
       showLogin(message);
       newCaptcha();
-    }
+    },
   };
 
   newCaptcha();

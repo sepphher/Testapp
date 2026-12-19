@@ -44,7 +44,7 @@ class OfflineStore {
 
   Future<String> _opaqueName(int id, int version) async {
     final key = await _keyBytes();
-    final mac = Hmac(sha256, key).convert(utf8.encode('$id:$version'));
+    final mac = crypto.Hmac(crypto.sha256, key).convert(utf8.encode('$id:$version'));
     return '${base64Url.encode(mac.bytes).replaceAll('=', '')}.vhn';
   }
 

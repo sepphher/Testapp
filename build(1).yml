@@ -1,0 +1,269 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: نصب Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: بررسی فایل‌های لازم پروژه
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f pubspec.yaml || { echo "::error::pubspec.yaml پیدا نشد."; exit 1; }
+          test -f lib/main.dart || { echo "::error::lib/main.dart پیدا نشد."; exit 1; }
+          test -d android_res || { echo "::error::پوشه android_res پیدا نشد."; exit 1; }
+          echo "ساختار اصلی پروژه تأیید شد."
+
+      - name: ساخت فایل‌های اندروید
+        run: flutter create --platforms=android --project-name vihanpub_app .
+
+      - name: نام فارسی، آیکون و دسترسی شبکه
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          test -f "$MANIFEST"
+          sed -i 's/android:label="[^"]*"/android:label="ویهان"/' "$MANIFEST"
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application android:usesCleartextTraffic="true"|' "$MANIFEST"
+          cp -r android_res/. android/app/src/main/res/
+          echo "Manifest و منابع آیکون تنظیم شدند."
+
+      - name: دریافت و اعتبارسنجی کلید امضای Release
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -Eeuo pipefail
+
+          echo "مرحله 1/5: بررسی وجود Secretها"
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Secret با نام $name وجود ندارد یا خالی است."
+              exit 1
+            fi
+          done
+          echo "هر چهار Secret موجودند."
+
+          echo "مرحله 2/5: رمزگشایی Base64"
+          mkdir -p android/app
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/vihan-release.jks 2>/tmp/base64-error.txt; then
+            echo "::error::مقدار ANDROID_KEYSTORE_BASE64 قابل رمزگشایی نیست."
+            cat /tmp/base64-error.txt
+            exit 1
+          fi
+
+          KEY_SIZE="$(wc -c < android/app/vihan-release.jks | tr -d ' ')"
+          echo "اندازه فایل کلید رمزگشایی‌شده: ${KEY_SIZE} بایت"
+          if [[ "$KEY_SIZE" -lt 1000 ]]; then
+            echo "::error::فایل JKS خالی یا غیرعادی کوچک است؛ Secret مربوط به Base64 را از فایل JKS صحیح دوباره بسازید."
+            exit 1
+          fi
+
+          echo "مرحله 3/5: بررسی ساختار keystore و رمز"
+          if ! keytool -list -keystore android/app/vihan-release.jks \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              > /tmp/keytool-list.txt 2>&1; then
+            echo "::error::keytool نتوانست keystore را باز کند. پیام تشخیصی:"
+            cat /tmp/keytool-list.txt
+            echo "مقدار رمز یا فایل JKS را بررسی کنید؛ رمز را در لاگ یا چت ارسال نکنید."
+            exit 1
+          fi
+
+          echo "مرحله 4/5: بررسی alias"
+          if ! keytool -list -keystore android/app/vihan-release.jks \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" \
+              > /tmp/keytool-alias.txt 2>&1; then
+            echo "::error::فایل JKS باز می‌شود، اما alias ثبت‌شده در ANDROID_KEY_ALIAS در آن پیدا نشد."
+            cat /tmp/keytool-alias.txt
+            echo "aliasهای موجود:"
+            sed -n 's/^[[:space:]]*\([^,]*\),.*/- \1/p' /tmp/keytool-list.txt
+            exit 1
+          fi
+          echo "ساختار keystore، رمز و alias تأیید شدند."
+
+          echo "مرحله 5/5: تولید key.properties امن"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def prop(value):
+              value = value.replace("\\", "\\\\")
+              value = value.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+              out = []
+              for i, ch in enumerate(value):
+                  if ch in "=:#!" or (ch == " " and i == 0):
+                      out.append("\\")
+                  out.append(ch)
+              return "".join(out)
+
+          values = {
+              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "storeFile": "vihan-release.jks",
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{k}={prop(v)}\n" for k, v in values.items()),
+              encoding="ISO-8859-1"
+          )
+          PY
+          chmod 600 android/key.properties android/app/vihan-release.jks
+          echo "فایل تنظیمات امضا ساخته شد."
+
+      - name: اتصال کلید به تنظیمات Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          GRADLE_FILE="android/app/build.gradle.kts"
+          if [[ ! -f "$GRADLE_FILE" ]]; then
+            echo "::error::فایل build.gradle.kts مورد انتظار Flutter ساخته نشده است."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+
+          if "vihanReleaseProperties" in s:
+              raise SystemExit("تنظیم امضای Vihan از قبل در فایل وجود دارد؛ از تزریق تکراری جلوگیری شد.")
+
+          marker = "android {"
+          pos = s.find(marker)
+          if pos < 0:
+              raise SystemExit("بلوک android در build.gradle.kts پیدا نشد.")
+
+          signing = '''
+          val vihanReleaseProperties = java.util.Properties().apply {
+              load(rootProject.file("key.properties").inputStream())
+          }
+
+          '''
+          s = s[:pos] + signing + s[pos:]
+
+          android_open = s.find("android {")
+          brace = android_open + len("android {")
+          addition = '''
+
+              signingConfigs {
+                  create("vihanRelease") {
+                      keyAlias = vihanReleaseProperties["keyAlias"] as String
+                      keyPassword = vihanReleaseProperties["keyPassword"] as String
+                      storeFile = file(vihanReleaseProperties["storeFile"] as String)
+                      storePassword = vihanReleaseProperties["storePassword"] as String
+                  }
+              }
+          '''
+          s = s[:brace] + addition + s[brace:]
+
+          import re
+          build_types = re.search(r'buildTypes\s*\{', s)
+          if not build_types:
+              raise SystemExit("بخش buildTypes در قالب Gradle پیدا نشد.")
+          release_match = re.search(r'(?:getByName\("release"\)|release)\s*\{', s[build_types.end():])
+          if not release_match:
+              raise SystemExit("بخش release داخل buildTypes پیدا نشد.")
+          idx = build_types.end() + release_match.end()
+          s = s[:idx] + '\n            signingConfig = signingConfigs.getByName("vihanRelease")' + s[idx:]
+
+          p.write_text(s, encoding="utf-8")
+          print("تنظیم امضای اختصاصی به بلوک‌های موجود Gradle متصل شد.")
+          PY
+
+          echo "بررسی محل فایل کلید"
+          test -s android/app/vihan-release.jks
+          test -s android/key.properties
+          grep -q 'signingConfig = signingConfigs.getByName("vihanRelease")' "$GRADLE_FILE"
+          echo "تنظیمات Gradle آماده است."
+
+      - name: تنظیم lint برای Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          if "checkReleaseBuilds = false" not in s:
+              s += '\n\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n'
+              p.write_text(s, encoding="utf-8")
+          PY
+
+      - name: دریافت پکیج‌ها
+        run: flutter pub get
+
+      - name: ساخت APK امضاشده
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: بررسی امضای APK و تطبیق با keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -Eeuo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          KEYSTORE="android/app/vihan-release.jks"
+          test -s "$APK" || { echo "::error::APK ساخته نشده است."; exit 1; }
+          test -s "$KEYSTORE" || { echo "::error::فایل keystore در دسترس نیست."; exit 1; }
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          [[ -n "$SDK_ROOT" ]] || { echo "::error::مسیر Android SDK پیدا نشد."; exit 1; }
+
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          [[ -n "$APKSIGNER" ]] || { echo "::error::ابزار apksigner پیدا نشد."; exit 1; }
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1 | tee /tmp/apk-signature.txt
+
+          APK_SHA256="$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' /tmp/apk-signature.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          KEY_SHA256="$(keytool -list -v -keystore "$KEYSTORE" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" 2>&1 \
+            | sed -n 's/^[[:space:]]*SHA256: //p' \
+            | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+
+          [[ -n "$APK_SHA256" && -n "$KEY_SHA256" ]] || {
+            echo "::error::خواندن SHA-256 گواهی APK یا keystore ناموفق بود."
+            exit 1
+          }
+
+          echo "APK signer SHA-256: $APK_SHA256"
+          echo "JKS signer SHA-256: $KEY_SHA256"
+          [[ "$APK_SHA256" == "$KEY_SHA256" ]] || {
+            echo "::error::گواهی APK با کلید اختصاصی Release یکسان نیست."
+            exit 1
+          }
+          echo "امضای APK با کلید اختصاصی تأیید شد."
+
+      - name: آپلود APK تأییدشده
+        uses: actions/upload-artifact@v4
+        with:
+          name: vihanpub-apk-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

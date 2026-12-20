@@ -56,6 +56,31 @@ jobs:
             -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS" >/dev/null
 
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=vihan-release.jks\n' \
+            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > android/key.properties
+
+          if [ -f android/app/build.gradle.kts ]; then
+            {
+              printf 'import java.util.Properties\nimport java.io.FileInputStream\n\n'
+              cat android/app/build.gradle.kts
+            } > android/app/build.gradle.kts.tmp
+            mv android/app/build.gradle.kts.tmp android/app/build.gradle.kts
+            printf '\nval vihanReleaseProperties = Properties()\nval vihanReleasePropertiesFile = rootProject.file("key.properties")\nvihanReleaseProperties.load(FileInputStream(vihanReleasePropertiesFile))\n\nandroid {\n    signingConfigs {\n        create("vihanRelease") {\n            keyAlias = vihanReleaseProperties["keyAlias"] as String\n            keyPassword = vihanReleaseProperties["keyPassword"] as String\n            storeFile = file(vihanReleaseProperties["storeFile"] as String)\n            storePassword = vihanReleaseProperties["storePassword"] as String\n        }\n    }\n    buildTypes {\n        getByName("release") {\n            signingConfig = signingConfigs.getByName("vihanRelease")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            printf '\ndef vihanReleaseProperties = new Properties()\ndef vihanReleasePropertiesFile = rootProject.file("key.properties")\nvihanReleaseProperties.load(new FileInputStream(vihanReleasePropertiesFile))\n\nandroid {\n    signingConfigs {\n        vihanRelease {\n            keyAlias vihanReleaseProperties["keyAlias"]\n            keyPassword vihanReleaseProperties["keyPassword"]\n            storeFile file(vihanReleaseProperties["storeFile"])\n            storePassword vihanReleaseProperties["storePassword"]\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.vihanRelease\n        }\n    }\n}\n' >> android/app/build.gradle
+          else
+            echo "::error::Neither build.gradle.kts nor build.gradle was generated."
+            exit 1
+          fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/vihan-release.jks
+          test -s android/app/vihan-release.jks
+
+          keytool -list -keystore android/app/vihan-release.jks \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
           cat > android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD

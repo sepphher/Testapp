@@ -140,6 +140,26 @@ class ApiShopRepository {
     return AppUser(name: name, phone: mobile);
   }
 
+  /// کاتالوگ عمومی نسخه‌های دیجیتال؛ این مسیر بدون ورود قابل خواندن است.
+  Future<Map<String, dynamic>> getCatalog() async {
+    final res = await _send(() => http.get(
+          Uri.parse('$baseUrl/app-api/catalog'),
+          headers: {'Accept': 'application/json'},
+        ));
+    if (res.statusCode != 200) {
+      throw ShopException('فهرست فروشگاه دریافت نشد (کد ${res.statusCode}).');
+    }
+    final data = _json(res);
+    final products = data['products'];
+    if (products is! List) throw ShopException('پاسخ فروشگاه معتبر نیست.');
+    return {
+      'products': products.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      'categories': (data['categories'] is List)
+          ? (data['categories'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          : <Map<String, dynamic>>[],
+    };
+  }
+
   /// گنجینه‌ی همین حساب را از سرور می‌گیرد.
   Future<List<Book>> getLibrary() async {
     final res = await _send(() => http.get(

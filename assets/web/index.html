@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#C62828">
-<title>ورود | انتشارات ویهان</title>
+<title>فروشگاه دیجیتال | انتشارات ویهان</title>
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,11 +12,24 @@
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body data-page="login" class="app-body">
+<body data-page="store" class="app-body">
 <main class="app-main" id="main">
 
-  <div class="container app-view" id="view-login">
+  <div class="container app-view" id="view-store">
+    <div class="store-top">
+      <div class="store-brand"><img src="assets/img/logo-bg.png" alt="ویهان"><div><span>انتشارات ویهان</span><h1>کتابخانه‌ای برای کشف</h1></div></div>
+      <button class="btn btn-primary" type="button" id="open-login">ورود به حساب</button>
+    </div>
+    <div class="store-intro"><span class="eyebrow">Vihan Digital Library</span><h2>دنیای کتاب‌های دیجیتال ویهان</h2><p>کتاب موردعلاقه‌ات را پیدا کن، مشخصاتش را ببین و به گنجینه‌ات سر بزن.</p></div>
+    <div class="store-tools"><input class="input" id="catalog-search" type="search" placeholder="جست‌وجوی عنوان یا نویسنده…" autocomplete="off"><div id="catalog-categories" class="catalog-categories"></div></div>
+    <div class="catalog-heading"><h2>کتاب‌های دیجیتال</h2><span id="catalog-count">در حال دریافت…</span></div>
+    <div id="catalog-grid" class="catalog-grid"><div class="catalog-loading">در حال دریافت کتاب‌ها از ویهان…</div></div>
+    <div class="store-footer"><button class="btn btn-ghost" type="button" id="open-library">گنجینه من</button></div>
+  </div>
+
+  <div class="container app-view" id="view-login" hidden>
     <div class="login-stage">
+      <button class="btn btn-ghost login-back" type="button" id="login-back">بازگشت به فروشگاه</button>
       <img class="login-logo" src="assets/img/logo-bg.png" alt="ویهان">
 
       <div class="login-card">
@@ -49,7 +62,7 @@
   <div class="container app-view" id="view-library" hidden>
     <div class="app-toolbar">
       <h1 class="app-title">گنجینه</h1>
-      <button class="btn btn-ghost" type="button" id="logout">خروج</button>
+      <div class="toolbar-actions"><button class="btn btn-ghost" type="button" id="back-store">فروشگاه</button><button class="btn btn-ghost" type="button" id="logout">خروج</button></div>
     </div>
     <div id="library-list"></div>
   </div>

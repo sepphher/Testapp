@@ -55,6 +55,28 @@ async function handle(req, res, url, ctx) {
   if (req.method !== 'GET') return H.sendText(res, 404, 'Not Found');
   const lim = ctx.limiter.hit('page:' + ctx.ip, 240, 60000);
   if (!lim.ok) return H.sendText(res, 429, 'Too Many Requests', 'text/plain', { 'Retry-After': String(lim.retryAfter || 60) });
+
+  // کاتالوگ عمومی فقط فراداده‌ی کتاب‌های دیجیتال منتشرشده را برمی‌گرداند؛
+  // هیچ مسیر فایل، نام فایل خصوصی یا اطلاعات مالکیت در پاسخ وجود ندارد.
+  if (url.pathname === '/app-api/catalog') {
+    const products = (ctx.db.data.products || []).filter((p) =>
+      p && p.active && p.published !== false && p.digitalEnabled === true
+    ).map((p) => ({
+      id: p.id, title: p.t || '', author: p.a || '', description: p.d || '',
+      img: p.img || '', category: p.cat || '',
+      price: Number(p.pdfPrice || 0), pages: Number(p.pages || 0),
+      c1: p.c1 || '#C62828', c2: p.c2 || '#8FCC1A',
+      pattern: Number.isInteger(p.p) ? p.p : 0, icon: p.icon || '',
+      hasSample: !!p.pdfSampleFile
+    }));
+    const categories = (ctx.db.data.categories || []).map((c) => ({
+      id: c.id || c.slug || c.key || '', name: c.name || c.title || '',
+      slug: c.slug || c.id || c.key || ''
+    })).filter((c) => c.name && c.slug);
+    return H.sendJSON(res, 200, { ok: true, products, categories }, { 'Cache-Control': 'no-store' });
+  }
+
+  // تمام مسیرهای مالکیت و فایل همچنان نیازمند نشست معتبر هستند.
   const sess = customerApi.requireLogin(req, ctx.db, false);
   const cust = sess.cust;
 

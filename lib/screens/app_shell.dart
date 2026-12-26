@@ -8,8 +8,8 @@ import '../data/shop_repository.dart';
 import '../models/models.dart';
 import 'reader_screen.dart';
 
-/// پوسته‌ی اپ: صفحه‌ی ورود و گنجینه از HTML/CSS/JS سایت هستند.
-/// گنجینه و کتاب‌ها از سرور می‌آیند و روی گوشی برای خواندن آفلاین ذخیره می‌شوند.
+/// پوسته‌ی اپ: ویترین عمومی نسخه‌های دیجیتال، ورود و گنجینه در WebView محلی اجرا می‌شوند.
+/// فراداده‌ی ویترین و گنجینه از سرور مشترک سایت دریافت می‌شوند.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -53,6 +53,8 @@ class _AppShellState extends State<AppShell> {
       _open(data['id'] as int);
     } else if (action == 'refresh') {
       _refreshLibrary();
+    } else if (action == 'catalog') {
+      _loadCatalog();
     }
   }
 
@@ -60,6 +62,7 @@ class _AppShellState extends State<AppShell> {
   Future<void> _restoreSession() async {
     if (_restoreChecked) return;
     _restoreChecked = true;
+    await _loadCatalog();
     final saved = await _repo.restoreSession();
     if (saved == null) return;
 
@@ -83,6 +86,17 @@ class _AppShellState extends State<AppShell> {
       await _useCachedLibrary(saved);
     } catch (_) {
       await _useCachedLibrary(saved);
+    }
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      final catalog = await _repo.getCatalog();
+      if (!mounted) return;
+      await _web.runJavaScript('VihanApp.setCatalog(${jsonEncode(catalog)})');
+    } catch (e) {
+      if (!mounted) return;
+      await _web.runJavaScript('VihanApp.catalogError(${jsonEncode(e.toString())})');
     }
   }
 
